@@ -1,5 +1,4 @@
 import subprocess
-import threading
 import time
 import yaml
 from notifier import send_slack_alert, audit_log
@@ -38,23 +37,9 @@ def ban_ip(ip, condition, rate, baseline):
     dur_str = f"{duration}s" if duration > 0 else "Permanent"
     audit_log("BAN", ip, condition, rate, baseline, dur_str)
 
-    msg = f"� *BANNED IP:* {ip}\n*Condition:* {condition}\n*Rate:* {rate:.2f} req/s (Baseline: {baseline:.2f})\n*Duration:* {dur_str}"
+    msg = f"🚨 *BANNED IP:* {ip}\n*Condition:* {condition}\n*Rate:* {rate:.2f} req/s (Baseline: {baseline:.2f})\n*Duration:* {dur_str}"
     send_slack_alert(msg)
 
-def unban_worker():
-    """Background thread that automatically releases bans when time expires."""
-    while True:
-        current_time = time.time()
-        for ip, data in list(active_bans.items()):
-            if data["unban_time"] != -1 and current_time >= data["unban_time"]:
-                try:
-                    subprocess.run(["sudo", "iptables", "-D", "INPUT", "-s", ip, "-j", "DROP"], check=True)
-                    audit_log("UNBAN", ip, "Time Expired", 0, 0, 0)
-                    send_slack_alert(f"✅ *UNBANNED IP:* {ip} (Ban duration expired)")
-                    data["unban_time"] = 0 # Mark as inactive but keep offense level history
-                except:
-                    pass
-        time.sleep(5)
-
-# Start auto-unban background thread immediately
-threading.Thread(target=unban_worker, daemon=True).start()
+# Return the reference to active_bans so main.py can pass it to the unbanner
+def get_active_bans():
+    return active_bans

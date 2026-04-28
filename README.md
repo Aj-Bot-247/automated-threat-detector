@@ -1,44 +1,66 @@
-# 🛡️ DevSecOps Anomaly Detection Engine (HNG Stage 3)
+# DevSecOps Anomaly Detection Engine (HNG Stage 3)
 
-A production-grade, self-healing security engine that actively monitors web traffic, detects statistical anomalies in real-time, and automatically blocks malicious actors at the kernel level.
+A robust, real-time log analysis and intrusion prevention system (IPS). This engine monitors Nginx web traffic, dynamically calculates baseline request rates, and automatically blocks malicious actors using kernel-level `iptables` while broadcasting alerts to Slack.
 
-**Live Dashboard:** [http://stage3-anjo.duckdns.org:5000](http://stage3-anjo.duckdns.org:5000)
+## 🚀 Key Features
 
-## 🧠 Core Architecture & Logic
+* **Real-Time Log Tailing:** Continuously monitors Nginx access logs without heavy memory overhead.
+* **Dynamic Baseline Tracking:** Calculates effective mean and standard deviation across rolling hourly windows to learn "normal" traffic patterns.
+* **Dual-Threat Detection:**
+  * **Z-Score Anomalies:** Detects sophisticated, slow-drip attacks that deviate from statistical norms.
+  * **Global Surges:** Instantly identifies brute-force volumetric attacks (DDoS) using dynamic spike multipliers.
+* **Automated Incident Response:** Directly interfaces with Linux `iptables` to drop malicious IPs and operates a background worker to unban them after a set schedule.
+* **Slack Integration:** Pushes real-time alerts for Global Surges and IP-specific bans/unbans using raw `os.system` webhooks for maximum reliability.
+* **Live Web Dashboard:** Flask-based UI serving real-time metrics and dynamic baseline graphs.
 
-Instead of relying on hard-coded rate limits (which break if a website goes viral), this engine uses a **Rolling Z-Score Algorithm** to determine what "normal" traffic looks like. 
+---
 
-1. **The Sliding Window:** The engine tracks all incoming requests over a moving 60-second conveyor belt.
-2. **The Dynamic Baseline:** Every minute, it calculates the *Effective Mean* and *Standard Deviation* of the traffic. This becomes the server's "resting heartbeat."
-3. **The Trapdoor:** If a single IP address spikes beyond a Z-Score of `3.0` (meaning a 99.7% statistical certainty of an anomaly), the engine classifies it as an attack.
+## 📸 System Evidence & Testing
 
-## 🚀 Key Features & Evidence
+### 1. Engine Execution
+The daemon actively running, processing logs, and recalculating statistical baselines.
+![Tool Running](./screenshots/Tool-running.png)
 
-### 1. Real-Time Telemetry & Dynamic Baseline
-The Flask dashboard provides live tracking of CPU/Memory usage, active bans, and the shifting traffic baseline.
-![Dynamic Baseline Proof](screenshots/dynamic-baseline-proof.png)
+### 2. Live Dashboard & Dynamic Baseline
+The live monitoring UI proving the system actively adjusts its baseline across different hourly slots.
+![Baseline Graph](./screenshots/Baseline-graph.png)
 
-**Live Dashboard View of an Active Ban:**
-![Dashboard Active Ban](screenshots/dashboard-active-ban.png)
+### 3. Automated IP Banning (Slack)
+Real-time notification of an IP anomaly being detected and banned.
+![Ban Notification](./screenshots/Ban-slack.png)
 
-### 2. Automated Slack Alerting & Recovery
-When an attack is detected, the engine instantly fires a webhook to Slack with the attacker's IP and exact Z-Score. After a standard 10-minute penalty box (600s), a background worker automatically unbans the IP to ensure legitimate users aren't locked out forever.
-![Slack Automation Cycle](screenshots/slack-automation-cycle.png)
+### 4. Global Surge Detection (Slack)
+System instantly identifying a volumetric spike in traffic across the entire server.
+![Global Surge Alert](./screenshots/Global-alert-slack.png)
 
-### 3. Kernel-Level Firewall Blocking (iptables)
-Instead of just blocking requests at the application layer, the engine interfaces directly with Ubuntu's `iptables` to drop the attacker's network packets entirely, saving server resources.
-![Iptables Drop Rule](screenshots/iptables-drop-rule.png)
+### 5. Automated Unbanning (Slack)
+The background worker successfully releasing an IP after its ban duration expires.
+![Unban Notification](./screenshots/Unban-slack.png)
 
-### 4. Immutable Audit Logging
-Every baseline recalculation, ban, and unban event is written to a structured audit log for post-incident forensics.
-![Audit Log Z-Score](screenshots/audit-log-zscore.png)
+### 6. Kernel-Level Enforcement
+Proof of the Python engine successfully executing `REJECT` rules in the Linux firewall.
+![iptables Drop Rule](./screenshots/Iptables-banned.png)
 
-### 🏆 Bonus: Catching a Real Attack in the Wild
-While finalizing this deployment, a random automated scanner on the internet attempted to probe the server. The engine instantly detected the unnatural spike, calculated the Z-Score, and dropped a kernel block on the attacker while I was away from my keyboard.
-![Real-World Attack Blocked](screenshots/slack-rogue-attacker.png)
+### 7. Structured Audit Logging
+JSON-formatted audit logs recording recalibrations, bans, and system events.
+![Audit Log](./screenshots/Audit-log.png)
 
-## 🛠️ Tech Stack
-* **Python 3 daemon** (Background monitoring & math logic)
-* **Flask** (Live Web Dashboard)
-* **UFW / iptables** (Kernel packet filtering)
-* **Slack API** (Real-time incident response)
+---
+
+## 🛠️ Configuration & Usage
+
+The system is highly tunable via `config.yaml`:
+
+```yaml
+log_file: "/var/lib/docker/volumes/HNG-nginx-logs/_data/hng-access.log"
+slack_webhook_url: "YOUR_WEBHOOK_URL_HERE"
+window_seconds: 60
+baseline_minutes: 30
+z_score_threshold: 3.0
+spike_multiplier: 5.0
+error_surge_multiplier: 3.0
+ban_schedule: [600, 1800, 7200, -1]
+
+**To start the detection engine:**
+```bash
+python3 main.py
