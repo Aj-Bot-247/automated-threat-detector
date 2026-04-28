@@ -1,0 +1,8 @@
+log_file: "/var/lib/docker/volumes/HNG-nginx-logs/_data/hng-access.log"
+slack_webhook_url: "https://hooks.slack.com/services/YOUR/WEBHOOK/HERE"
+window_seconds: 60
+baseline_minutes: 30
+z_score_threshold: 3.0
+spike_multiplier: 5.0
+error_surge_multiplier: 3.0
+ban_schedule: [600, 1800, 7200, -1]
